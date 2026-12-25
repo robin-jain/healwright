@@ -4,7 +4,7 @@ import type { AppConfig } from '../config/environment';
 import { BasePage } from './BasePage';
 
 export class LoginPage extends BasePage {
-  private readonly usernameInput = this.page.getByRole('textbox', { name: /wrongg/i });
+  private readonly usernameInput = this.page.getByRole("textbox", { name: /username/i });
   private readonly passwordInput = this.page.getByRole('textbox', { name: /password/i });
   private readonly loginButton = this.page.getByRole('button', { name: /login/i });
   private readonly loginError = this.page.locator('.oxd-alert-content-text');

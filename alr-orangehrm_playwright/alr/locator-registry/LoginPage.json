@@ -22,7 +22,7 @@
           "value": "password"
         }
       ],
-      "updatedAt": "2026-12-25T17:22:43.644Z"
+      "updatedAt": "2026-12-25T18:40:31.368Z"
     },
     "LoginPage.loginButton": {
       "key": "LoginPage.loginButton",
@@ -40,7 +40,30 @@
           "name": "Login"
         }
       ],
-      "updatedAt": "2026-12-25T17:22:43.846Z"
+      "updatedAt": "2026-12-25T18:40:31.492Z"
+    },
+    "LoginPage.usernameInput": {
+      "key": "LoginPage.usernameInput",
+      "primaryDescription": "Primary locator supplied by the page object at runtime",
+      "fingerprint": {
+        "role": "textbox",
+        "tagName": "input",
+        "name": "username",
+        "placeholder": "Username"
+      },
+      "sensitive": false,
+      "candidates": [
+        {
+          "kind": "placeholder",
+          "value": "Username"
+        },
+        {
+          "kind": "attribute",
+          "attribute": "name",
+          "value": "username"
+        }
+      ],
+      "updatedAt": "2026-12-25T18:40:31.089Z"
     }
   }
 }

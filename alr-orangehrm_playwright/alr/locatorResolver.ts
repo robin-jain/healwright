@@ -1,4 +1,7 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { errors, type Locator, type Page, type TestInfo } from '@playwright/test';
+import path from 'node:path';
 import { LocatorRegistry } from './locatorRegistry';
 import type {
   LocatorCandidate,
@@ -25,6 +28,7 @@ interface ElementMetadata {
 interface RuntimeLocatorCandidate {
   locator: Locator;
   description: string;
+  expression: string;
   expectedRole?: LocatorRole;
   registryCandidate?: LocatorCandidate;
 }
@@ -309,6 +313,10 @@ function candidateDescription(candidate: LocatorCandidate): string {
   }
 }
 
+function candidateExpression(candidate: LocatorCandidate): string {
+  return `this.page.${candidateDescription(candidate)}`;
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -407,7 +415,12 @@ function candidatesFromKey(page: Page, key: string): RuntimeLocatorCandidate[] {
   const add = (locator: Locator, description: string): void => {
     if (!seen.has(description)) {
       seen.add(description);
-      candidates.push({ locator, description, expectedRole: role });
+      candidates.push({
+        locator,
+        description,
+        expression: `this.page.${description}`,
+        expectedRole: role,
+      });
     }
   };
 
@@ -669,6 +682,7 @@ export class LocatorResolver {
       (candidate): RuntimeLocatorCandidate => ({
         locator: toLocator(this.page, candidate),
         description: candidateDescription(candidate),
+        expression: candidateExpression(candidate),
         registryCandidate: candidate,
       }),
     );
@@ -776,6 +790,8 @@ export class LocatorResolver {
         ? '[redacted]'
         : entry?.primaryDescription ?? 'Primary locator supplied by the page object at runtime',
       selectedCandidate: selectedLocator,
+      locatorExpression: sensitive ? undefined : selected.candidate.expression,
+      sensitive,
       fingerprint: { role: selected.metadata.role, tagName: selected.metadata.tagName },
     });
     await this.attachHealingSummary({
@@ -859,13 +875,16 @@ export class LocatorResolver {
         continue;
       }
 
-      const selectedLocator = entry.sensitive ? '[redacted]' : candidateDescription(candidate);
+      const sensitive = entry.sensitive ?? isSensitiveKey(key);
+      const selectedLocator = sensitive ? '[redacted]' : candidateDescription(candidate);
       await this.attach({
         event: healingEventName(this.options.mode),
         key,
         mode: this.options.mode,
-        primary: entry.sensitive ? '[redacted]' : entry.primaryDescription,
+        primary: sensitive ? '[redacted]' : entry.primaryDescription,
         selectedCandidate: selectedLocator,
+        locatorExpression: sensitive ? undefined : candidateExpression(candidate),
+        sensitive,
         fingerprint: { role: entry.fingerprint.role, tagName: entry.fingerprint.tagName },
       });
       await this.attachHealingSummary({
@@ -881,10 +900,30 @@ export class LocatorResolver {
   }
 
   private async attach(event: Record<string, unknown>): Promise<void> {
+    const healingEvent = typeof event.event === 'string' && event.event.endsWith('-healing');
+    const payload = {
+      ...event,
+      occurredAt: new Date().toISOString(),
+      ...(healingEvent
+        ? {
+            id: randomUUID(),
+            testTitle: this.testInfo.title,
+          }
+        : {}),
+    };
     await this.testInfo.attach(`alr-${String(event.event)}-${String(event.key)}`, {
-      body: JSON.stringify(event, null, 2),
+      body: JSON.stringify(payload, null, 2),
       contentType: 'application/json',
     });
+    if (healingEvent) {
+      const directory = path.resolve(__dirname, 'locator-dashboard-data');
+      await mkdir(directory, { recursive: true });
+      await writeFile(
+        path.join(directory, `${String(payload.id)}.json`),
+        `${JSON.stringify(payload, null, 2)}\n`,
+        { encoding: 'utf8', flag: 'wx' },
+      );
+    }
   }
 
   private async attachHealingSummary(summary: {

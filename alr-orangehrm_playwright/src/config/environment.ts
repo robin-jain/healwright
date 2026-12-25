@@ -31,7 +31,7 @@ const requiredKeys = [
 ] as const;
 
 function loadEnvironmentFile(targetEnvironment: TargetEnvironment): Record<string, string> {
-  const filePath = path.join(process.cwd(), 'config', `.env.${targetEnvironment}`);
+  const filePath = path.resolve(__dirname, '../../config', `.env.${targetEnvironment}`);
   console.log(`Loading environment file: ${filePath}`);
   if (!fs.existsSync(filePath)) {
     throw new Error(`Environment file not found: ${filePath}`);

@@ -18,6 +18,7 @@ export async function takeStepScreenshot(
   await page.screenshot({
     path: screenshotPath,
     fullPage: true,
+    timeout: 30000,
   });
 
   await testInfo.attach(`Step ${stepNumber}: ${name}`, {

@@ -184,6 +184,19 @@ test('adaptive-predictive mode falls back to key inference on its first run', as
       attachment.name.includes('SELF-HEALED (Adaptive-Predictive)'),
     ),
   ).toBe(true);
+  const healingEvent = testInfo.attachments.find(
+    (attachment) =>
+      attachment.name === 'alr-adaptive-predictive-healing-LoginPage.usernameInput',
+  );
+  expect(healingEvent?.contentType).toBe('application/json');
+  const healingData = JSON.parse(healingEvent?.body?.toString() ?? '{}') as {
+    key?: string;
+    locatorExpression?: string;
+  };
+  expect(healingData.key).toBe('LoginPage.usernameInput');
+  expect(healingData.locatorExpression).toBe(
+    'this.page.getByRole("textbox", { name: /username/i })',
+  );
   expect(await registry.get('LoginPage.usernameInput')).toBeUndefined();
 });
 
@@ -279,6 +292,25 @@ test('healing report redacts the locator for sensitive definitions', async ({ pa
   const resolver = new LocatorResolver(page, testInfo, predictive, registry);
 
   await resolver.resolve('SettingsPage.privateButton', primaryLocator(page));
+  const healingEvent = testInfo.attachments.find(
+    (attachment) => attachment.name === 'alr-predictive-healing-SettingsPage.privateButton',
+  );
+  const healingData = JSON.parse(healingEvent?.body?.toString() ?? '{}') as {
+    id?: string;
+    locatorExpression?: string;
+    selectedCandidate?: string;
+    sensitive?: boolean;
+  };
+  expect(healingData.locatorExpression).toBeUndefined();
+  expect(healingData.selectedCandidate).toBe('[redacted]');
+  expect(healingData.sensitive).toBe(true);
+  expect(typeof healingData.id).toBe('string');
+  const persistedEvent = await readFile(
+    path.resolve(__dirname, '../locator-dashboard-data', `${healingData.id}.json`),
+    'utf8',
+  );
+  expect(persistedEvent).not.toContain('private-action');
+
   const summary = testInfo.attachments.find((attachment) =>
     attachment.name.includes('SELF-HEALED (Predictive)'),
   );

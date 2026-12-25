@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Self-healing locator dashboard</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        color: #172033;
+        background: #f4f6fa;
+      }
+      body { margin: 0; }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.25rem max(1.5rem, calc((100vw - 1100px) / 2));
+        background: #15233b;
+        color: #fff;
+      }
+      h1 { margin: 0; font-size: 1.3rem; }
+      header p { margin: .35rem 0 0; color: #c7d2e3; font-size: .9rem; }
+      button {
+        border: 0;
+        border-radius: .45rem;
+        padding: .65rem .9rem;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled { cursor: not-allowed; opacity: .5; }
+      #refresh { background: #e5ebf5; color: #15233b; }
+      main { max-width: 1100px; margin: 2rem auto; padding: 0 1.25rem; }
+      #status { min-height: 1.4rem; margin: 0 0 1rem; color: #475569; }
+      #events { display: grid; gap: 1rem; }
+      .event {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 1rem;
+        align-items: center;
+        padding: 1.1rem 1.2rem;
+        border: 1px solid #e0e6ef;
+        border-radius: .7rem;
+        background: #fff;
+        box-shadow: 0 2px 8px #1720330a;
+      }
+      .meta { display: flex; flex-wrap: wrap; gap: .4rem .8rem; color: #5d6b82; font-size: .85rem; }
+      .key { margin: .35rem 0; font-size: 1rem; font-weight: 700; }
+      code { overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .locator { display: block; margin-top: .35rem; color: #234e80; }
+      .action { background: #1769aa; color: #fff; white-space: nowrap; }
+      .empty { padding: 2rem; border: 1px dashed #bdc8d8; border-radius: .7rem; background: #fff; color: #526078; }
+      dialog {
+        width: min(680px, calc(100vw - 2rem));
+        border: 0;
+        border-radius: .75rem;
+        padding: 1.25rem;
+        box-shadow: 0 18px 70px #10182855;
+      }
+      dialog::backdrop { background: #10182888; }
+      dialog h2 { margin-top: 0; }
+      dialog pre {
+        overflow: auto;
+        padding: .9rem;
+        border-radius: .45rem;
+        background: #f1f4f8;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .diff-label { margin: .8rem 0 .25rem; color: #53627a; font-size: .85rem; font-weight: 700; }
+      .dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1rem; }
+      #cancel { background: #e5ebf5; color: #172033; }
+      #confirm { background: #137547; color: #fff; }
+      @media (max-width: 650px) {
+        header { align-items: flex-start; }
+        .event { grid-template-columns: 1fr; }
+        .action { justify-self: start; }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>Self-healing locator dashboard</h1>
+        <p>Latest healed locator per page-object key</p>
+      </div>
+      <button id="refresh" type="button">Refresh</button>
+    </header>
+    <main>
+      <p id="status" role="status" aria-live="polite"></p>
+      <section id="events" aria-label="Latest healed locators"></section>
+    </main>
+    <dialog id="preview">
+      <h2>Update primary locator?</h2>
+      <p id="preview-file"></p>
+      <div class="diff-label">Current primary</div>
+      <pre id="before"></pre>
+      <div class="diff-label">Proposed primary</div>
+      <pre id="after"></pre>
+      <p id="preview-status" role="status"></p>
+      <div class="dialog-actions">
+        <button id="cancel" type="button">Cancel</button>
+        <button id="confirm" type="button">Confirm update</button>
+      </div>
+    </dialog>
+    <script>
+      const eventsElement = document.querySelector('#events');
+      const statusElement = document.querySelector('#status');
+      const dialog = document.querySelector('#preview');
+      const previewStatus = document.querySelector('#preview-status');
+      let pendingPreview;
+
+      function addText(parent, tag, className, value) {
+        const element = document.createElement(tag);
+        if (className) element.className = className;
+        element.textContent = value;
+        parent.append(element);
+        return element;
+      }
+
+      async function requestJson(url, options) {
+        const response = await fetch(url, options);
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || `Request failed (${response.status})`);
+        return body;
+      }
+
+      async function loadEvents() {
+        try {
+          const data = await requestJson('/api/events');
+          eventsElement.replaceChildren();
+          if (data.events.length === 0) {
+            addText(
+              eventsElement,
+              'p',
+              'empty',
+              'No healed locators yet. Run a Playwright test with self-healing enabled, then refresh.',
+            );
+            statusElement.textContent = 'Waiting for the latest Playwright healing results.';
+            return;
+          }
+
+          for (const event of data.events) {
+            const card = document.createElement('article');
+            card.className = 'event';
+            const details = document.createElement('div');
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            addText(meta, 'span', '', event.mode);
+            addText(meta, 'span', '', new Date(event.occurredAt).toLocaleString());
+            details.append(meta);
+            addText(details, 'div', 'key', event.key);
+            addText(details, 'div', '', event.testTitle);
+            addText(details, 'code', 'locator', event.selectedCandidate);
+            card.append(details);
+
+            const update = document.createElement('button');
+            update.className = 'action';
+            update.type = 'button';
+            update.textContent = 'Update primary';
+            update.disabled = event.sensitive || !event.locatorExpression;
+            update.disabled = update.disabled || Boolean(event.updateUnavailableReason);
+            update.title = update.disabled
+              ? event.updateUnavailableReason || 'This locator cannot update a page object'
+              : 'Preview the source change before confirming';
+            update.addEventListener('click', () => openPreview(event));
+            card.append(update);
+            if (event.updateUnavailableReason) {
+              addText(details, 'div', 'meta', event.updateUnavailableReason);
+            }
+            eventsElement.append(card);
+          }
+          statusElement.textContent = `${data.events.length} latest healed locator${data.events.length === 1 ? '' : 's'}`;
+        } catch (error) {
+          statusElement.textContent = `Could not load healing results: ${error.message}`;
+        }
+      }
+
+      async function openPreview(event) {
+        previewStatus.textContent = 'Preparing source diff…';
+        document.querySelector('#preview-file').textContent = '';
+        document.querySelector('#before').textContent = '';
+        document.querySelector('#after').textContent = '';
+        document.querySelector('#confirm').disabled = true;
+        pendingPreview = undefined;
+        dialog.showModal();
+        try {
+          const preview = await requestJson('/api/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ eventId: event.id }),
+          });
+          pendingPreview = preview;
+          document.querySelector('#preview-file').textContent = `${preview.key} — ${preview.file}`;
+          document.querySelector('#before').textContent = preview.currentExpression;
+          document.querySelector('#after').textContent = preview.proposedExpression;
+          previewStatus.textContent = preview.hasChanges
+            ? 'Review the change before applying it.'
+            : 'The primary locator already matches this healed locator.';
+          document.querySelector('#confirm').disabled = !preview.hasChanges;
+        } catch (error) {
+          previewStatus.textContent = `Could not prepare diff: ${error.message}`;
+        }
+      }
+
+      document.querySelector('#confirm').addEventListener('click', async () => {
+        if (!pendingPreview) return;
+        document.querySelector('#confirm').disabled = true;
+        previewStatus.textContent = 'Applying update…';
+        try {
+          const result = await requestJson('/api/apply', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              eventId: pendingPreview.eventId,
+              expectedHash: pendingPreview.expectedHash,
+            }),
+          });
+          previewStatus.textContent = result.updated
+            ? `Updated ${result.file}.`
+            : result.message;
+          await loadEvents();
+        } catch (error) {
+          previewStatus.textContent = `Update was not applied: ${error.message}`;
+        }
+      });
+
+      document.querySelector('#cancel').addEventListener('click', () => dialog.close());
+      document.querySelector('#refresh').addEventListener('click', loadEvents);
+      loadEvents();
+      window.setInterval(loadEvents, 3000);
+    </script>
+  </body>
+</html>

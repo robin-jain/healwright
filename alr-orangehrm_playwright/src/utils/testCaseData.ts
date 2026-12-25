@@ -11,7 +11,7 @@ export interface TestCaseData {
 }
 
 function loadAllTestData(config: AppConfig): Record<string, TestCaseData> {
-  const filePath = path.join(process.cwd(), 'test-data', `testdata_${config.name}.json`);
+  const filePath = path.resolve(__dirname, '../../test-data', `testdata_${config.name}.json`);
   console.log(`Loading test data for environment: ${config.name}`);
   console.log(`Loading test data JSON: ${filePath}`);
   const testData = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, TestCaseData>;
