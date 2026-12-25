@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "entries": {
+    "LoginPage.passwordInput": {
+      "key": "LoginPage.passwordInput",
+      "primaryDescription": "Primary locator supplied by the page object at runtime",
+      "fingerprint": {
+        "role": "textbox",
+        "tagName": "input",
+        "name": "password",
+        "placeholder": "Password"
+      },
+      "sensitive": true,
+      "candidates": [
+        {
+          "kind": "placeholder",
+          "value": "Password"
+        },
+        {
+          "kind": "attribute",
+          "attribute": "name",
+          "value": "password"
+        }
+      ],
+      "updatedAt": "2026-12-25T16:39:44.671Z"
+    },
+    "LoginPage.loginButton": {
+      "key": "LoginPage.loginButton",
+      "primaryDescription": "Primary locator supplied by the page object at runtime",
+      "fingerprint": {
+        "role": "button",
+        "accessibleName": "Login",
+        "tagName": "button"
+      },
+      "candidates": [
+        {
+          "kind": "role",
+          "role": "button",
+          "name": "Login"
+        }
+      ],
+      "updatedAt": "2026-12-25T16:39:44.763Z",
+      "sensitive": false
+    }
+  }
+}

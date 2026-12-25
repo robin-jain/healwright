@@ -5,20 +5,15 @@ import type { AppConfig } from '../config/environment';
 export interface TestCaseData {
   name?: string;
   lastName?: string;
-  usernameEnv?: string;
-  passwordEnv?: string;
   expectedDashboard?: string;
   expectedUrl?: string;
   [key: string]: string | undefined;
 }
 
-export interface Credentials {
-  username: string;
-  password: string;
-}
-
 function loadAllTestData(config: AppConfig): Record<string, TestCaseData> {
   const filePath = path.join(process.cwd(), 'test-data', `testdata_${config.name}.json`);
+  console.log(`Loading test data for environment: ${config.name}`);
+  console.log(`Loading test data JSON: ${filePath}`);
   const testData = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Record<string, TestCaseData>;
 
   if (Object.keys(testData).length === 0) {
@@ -34,20 +29,4 @@ export function loadTestCaseData(config: AppConfig, testCaseKey: string): TestCa
     throw new Error(`Test case ${testCaseKey} was not found or is empty for environment ${config.name}`);
   }
   return testCase;
-}
-
-export function loadCredentials(testCase: TestCaseData, testCaseKey: string): Credentials {
-  if (!testCase.usernameEnv || !testCase.passwordEnv) {
-    throw new Error(`Test case ${testCaseKey} must define usernameEnv and passwordEnv for login tests`);
-  }
-
-  const username = process.env[testCase.usernameEnv];
-  const password = process.env[testCase.passwordEnv];
-  if (!username || !password) {
-    throw new Error(
-      `Missing credentials. Set ${testCase.usernameEnv} and ${testCase.passwordEnv} before running login tests.`,
-    );
-  }
-
-  return { username, password };
 }

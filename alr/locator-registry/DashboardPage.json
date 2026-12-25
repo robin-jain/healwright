@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "entries": {
+    "DashboardPage.dashboardHeading": {
+      "key": "DashboardPage.dashboardHeading",
+      "primaryDescription": "Primary locator supplied by the page object at runtime",
+      "fingerprint": {
+        "role": "heading",
+        "accessibleName": "Dashboard",
+        "tagName": "h6"
+      },
+      "candidates": [
+        {
+          "kind": "role",
+          "role": "heading",
+          "name": "Dashboard"
+        }
+      ],
+      "updatedAt": "2026-12-25T16:39:46.275Z",
+      "sensitive": false
+    }
+  }
+}

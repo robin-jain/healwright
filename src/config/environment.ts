@@ -5,6 +5,8 @@ export type TargetEnvironment = 'dev' | 'uat' | 'prod';
 
 interface EnvironmentFile {
   name: TargetEnvironment;
+  username: string;
+  password: string;
   baseURL: string;
   loginPath: string;
   readOnly: boolean;
@@ -18,6 +20,8 @@ export type AppConfig = EnvironmentFile;
 const validEnvironments: TargetEnvironment[] = ['dev', 'uat', 'prod'];
 const requiredKeys = [
   'APP_NAME',
+  'ORANGEHRM_USERNAME',
+  'ORANGEHRM_PASSWORD',
   'BASE_URL',
   'LOGIN_PATH',
   'READ_ONLY',
@@ -27,7 +31,8 @@ const requiredKeys = [
 ] as const;
 
 function loadEnvironmentFile(targetEnvironment: TargetEnvironment): Record<string, string> {
-  const filePath = path.join(process.cwd(), `.env.${targetEnvironment}`);
+  const filePath = path.join(process.cwd(), 'config', `.env.${targetEnvironment}`);
+  console.log(`Loading environment file: ${filePath}`);
   if (!fs.existsSync(filePath)) {
     throw new Error(`Environment file not found: ${filePath}`);
   }
@@ -47,7 +52,7 @@ function loadEnvironmentFile(targetEnvironment: TargetEnvironment): Record<strin
     const [, key, rawValue] = match;
     const value = rawValue.trim().replace(/^("|')(.*)\1$/, '$2');
     values[key] = value;
-    if (process.env[key] === undefined && !requiredKeys.includes(key as typeof requiredKeys[number])) {
+    if (process.env[key] === undefined) {
       process.env[key] = value;
     }
   }
@@ -56,7 +61,7 @@ function loadEnvironmentFile(targetEnvironment: TargetEnvironment): Record<strin
 }
 
 function getTargetEnvironment(): TargetEnvironment {
-  const value = process.env.TARGET_ENV ?? 'dev';
+  const value = process.env.TARGET_ENV ?? 'uat';
   if (!validEnvironments.includes(value as TargetEnvironment)) {
     throw new Error(`TARGET_ENV must be one of: ${validEnvironments.join(', ')}. Received: ${value}`);
   }
@@ -106,6 +111,8 @@ export function loadAppConfig(targetEnvironment = getTargetEnvironment()): AppCo
   const fileValues = loadEnvironmentFile(targetEnvironment);
   const environment: EnvironmentFile = {
     name: getValue('APP_NAME', fileValues) as TargetEnvironment,
+    username: getValue('ORANGEHRM_USERNAME', fileValues),
+    password: getValue('ORANGEHRM_PASSWORD', fileValues),
     baseURL: getValue('BASE_URL', fileValues),
     loginPath: getValue('LOGIN_PATH', fileValues),
     readOnly: parseBoolean('READ_ONLY', getValue('READ_ONLY', fileValues)),

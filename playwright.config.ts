@@ -1,9 +1,26 @@
 import { defineConfig } from '@playwright/test';
+import { defaultSelfHealingOptions, type SelfHealingOptions } from './alr/types';
 import { loadAppConfig } from './src/config/environment';
 
 const appConfig = loadAppConfig();
+type FrameworkWorkerOptions = {
+  selfHealing: SelfHealingOptions;
+};
 
-export default defineConfig({
+function getSelfHealingOptions(): SelfHealingOptions {
+  const mode = process.env.SELF_HEALING_MODE;
+  if (mode === undefined) {
+    return defaultSelfHealingOptions;
+  }
+  if (mode !== 'adaptive' && mode !== 'predictive' && mode !== 'adaptive-predictive') {
+    throw new Error(
+      'SELF_HEALING_MODE must be "adaptive", "predictive", or "adaptive-predictive"',
+    );
+  }
+  return { ...defaultSelfHealingOptions, mode };
+}
+
+export default defineConfig<{}, FrameworkWorkerOptions>({
   testDir: './tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -24,6 +41,7 @@ export default defineConfig({
     trace: 'on',
     video: 'on',
     headless: false,
+    selfHealing: getSelfHealingOptions(),
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
 });

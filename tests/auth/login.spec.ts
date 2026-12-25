@@ -1,21 +1,19 @@
-import { loadAppConfig } from '../../src/config/environment';
 import { test } from '../../src/fixtures/test';
-import { loadCredentials, loadTestCaseData } from '../../src/utils/testData';
+import { loadTestCaseData } from '../../src/utils/testCaseData';
 
 test.describe('Authentication', () => {
   test('user can log in and log out @smoke @readonly', async ({
     loginPage,
     dashboardPage,
+    appConfig,
   }) => {
-    const appConfig = loadAppConfig();
     const loginData = loadTestCaseData(appConfig, 'Test_case_001');
-    const credentials = loadCredentials(loginData, 'Test_case_001');
 
     await test.step('Open the OrangeHRM login page', async () => {
       await loginPage.navigate(appConfig.loginPath);
     });
     await test.step('Submit valid credentials', async () => {
-      await loginPage.login(credentials.username, credentials.password);
+      await loginPage.login(appConfig.username, appConfig.password);
     });
     await test.step('Verify the dashboard is displayed', async () => {
       await dashboardPage.expectLoaded(loginData.expectedDashboard ?? 'Dashboard');
