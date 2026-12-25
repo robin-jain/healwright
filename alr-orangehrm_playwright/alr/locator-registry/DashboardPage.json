@@ -9,6 +9,7 @@
         "accessibleName": "Dashboard",
         "tagName": "h6"
       },
+      "sensitive": false,
       "candidates": [
         {
           "kind": "role",
@@ -16,8 +17,7 @@
           "name": "Dashboard"
         }
       ],
-      "updatedAt": "2026-12-25T16:39:46.275Z",
-      "sensitive": false
+      "updatedAt": "2026-12-25T17:22:45.381Z"
     }
   }
 }

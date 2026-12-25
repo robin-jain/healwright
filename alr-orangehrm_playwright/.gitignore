@@ -8,3 +8,6 @@ node_modules/
 .env
 .env.*
 !config/.env.example
+!config/.env.dev
+!config/.env.uat
+!config/.env.prod
